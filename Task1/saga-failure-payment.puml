@@ -1,0 +1,35 @@
+@startuml Saga Payment Failure
+title Ошибка оплаты — компенсация резерва
+
+actor Покупатель
+participant "Order Service" as Order
+participant "Event Bus\n(Kafka)" as Kafka
+participant "Inventory Service" as Inventory
+participant "Payment Service" as Payment
+participant "Notification Service" as Notification
+participant "Платёжный шлюз" as PGW
+
+Покупатель -> Order : POST /orders
+Order -> Kafka : OrderCreated
+
+Kafka -> Inventory : OrderCreated
+Inventory -> Inventory : Зарезервировать товары
+Inventory -> Kafka : InventoryReserved
+
+Kafka -> Payment : InventoryReserved
+Payment -> PGW : Списать оплату
+PGW -[#red]-> Payment !! : Отказ (недостаточно средств)
+Payment -> Kafka : PaymentFailed
+
+Kafka -> Inventory : PaymentFailed
+Inventory -> Inventory : Снять резерв
+Inventory -> Kafka : InventoryReleased
+
+Kafka -> Order : PaymentFailed
+Order -> Order : Статус: CANCELLED
+Order -> Kafka : OrderCancelled
+
+Kafka -> Notification : OrderCancelled
+Notification -> Покупатель : Заказ отменён, оплата не прошла
+
+@enduml

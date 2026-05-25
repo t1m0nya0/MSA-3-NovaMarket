@@ -1,0 +1,26 @@
+@startuml Saga Inventory Failure
+title Ошибка резервирования товара
+
+actor Покупатель
+participant "Order Service" as Order
+participant "Event Bus\n(Kafka)" as Kafka
+participant "Inventory Service" as Inventory
+participant "Notification Service" as Notification
+
+Покупатель -> Order : POST /orders
+Order -> Order : Сохранить заказ (CREATED)
+Order -> Kafka : OrderCreated
+
+Kafka -> Inventory : OrderCreated
+Inventory -> Inventory : Проверить наличие
+Inventory -[#red]-> Inventory !! : Недостаточно товара
+Inventory -> Kafka : InventoryReservationFailed
+
+Kafka -> Order : InventoryReservationFailed
+Order -> Order : Статус: CANCELLED
+Order -> Kafka : OrderCancelled
+
+Kafka -> Notification : OrderCancelled
+Notification -> Покупатель : Уведомление об отмене заказа
+
+@enduml

@@ -1,0 +1,46 @@
+@startuml Saga Success
+title Успешное оформление заказа (Saga-хореография)
+
+actor Покупатель
+participant "Order Service" as Order
+participant "Event Bus\n(Kafka)" as Kafka
+participant "Inventory Service" as Inventory
+participant "Payment Service" as Payment
+participant "Delivery Service" as Delivery
+participant "Notification Service" as Notification
+participant "Платёжный шлюз" as PGW
+participant "Логистика" as Logistics
+
+Покупатель -> Order : POST /orders (состав, адрес, оплата)
+Order -> Order : Сохранить заказ (статус: CREATED)
+Order -> Kafka : OrderCreated
+
+Kafka -> Inventory : OrderCreated
+Inventory -> Inventory : Зарезервировать товары
+Inventory -> Kafka : InventoryReserved
+
+Kafka -> Payment : InventoryReserved
+Payment -> PGW : Списать оплату
+PGW --> Payment : OK
+Payment -> Kafka : PaymentSucceeded
+
+Kafka -> Order : PaymentSucceeded
+Order -> Order : Статус: PAID
+Order -> Kafka : OrderPaid
+
+par Параллельная обработка OrderPaid
+    Kafka -> Delivery : OrderPaid
+    Delivery -> Logistics : Создать заявку на доставку
+    Logistics --> Delivery : trackingNumber
+    Delivery -> Kafka : DeliveryRequested
+else
+    Kafka -> Notification : OrderPaid
+    Notification -> Notification : Отправить уведомление продавцу
+    Notification -> Kafka : SellerNotified
+end
+
+Delivery -> Kafka : DeliveryShipped
+Kafka -> Order : DeliveryShipped
+Order -> Order : Статус: SHIPPED
+
+@enduml

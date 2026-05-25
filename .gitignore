@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+.cursor/
+.idea/
+.vscode/
+*.swp
+.DS_Store

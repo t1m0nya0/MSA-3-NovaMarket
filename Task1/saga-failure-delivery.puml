@@ -1,0 +1,42 @@
+@startuml Saga Delivery Failure
+title Ошибка доставки — возврат средств
+
+actor Покупатель
+participant "Order Service" as Order
+participant "Event Bus\n(Kafka)" as Kafka
+participant "Inventory Service" as Inventory
+participant "Payment Service" as Payment
+participant "Delivery Service" as Delivery
+participant "Notification Service" as Notification
+participant "Логистика" as Logistics
+
+Покупатель -> Order : POST /orders
+Order -> Kafka : OrderCreated
+Kafka -> Inventory : OrderCreated
+Inventory -> Kafka : InventoryReserved
+Kafka -> Payment : InventoryReserved
+Payment -> Kafka : PaymentSucceeded
+Kafka -> Order : PaymentSucceeded
+Order -> Kafka : OrderPaid
+
+Kafka -> Delivery : OrderPaid
+Delivery -> Logistics : Создать заявку
+Logistics -[#red]-> Delivery !! : Сервис недоступен
+Delivery -> Kafka : DeliveryFailed
+
+Kafka -> Payment : DeliveryFailed
+Payment -> Payment : Возврат оплаты
+Payment -> Kafka : RefundSucceeded
+
+Kafka -> Inventory : DeliveryFailed
+Inventory -> Inventory : Снять резерв
+Inventory -> Kafka : InventoryReleased
+
+Kafka -> Order : DeliveryFailed
+Order -> Order : Статус: CANCELLED
+Order -> Kafka : OrderCancelled
+
+Kafka -> Notification : OrderCancelled
+Notification -> Покупатель : Заказ отменён, деньги вернутся
+
+@enduml
