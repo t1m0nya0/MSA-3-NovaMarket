@@ -1,0 +1,33 @@
+HPA scaling test — Fri May 22 2026
+
+Initial state (1 replica):
+NAME               REFERENCE                 TARGETS           MINPODS   MAXPODS   REPLICAS   AGE
+scaletestapp-hpa   Deployment/scaletestapp   memory: 19%/80%   1         10        1          48m
+NAME                            READY   STATUS    RESTARTS   AGE
+scaletestapp-8495d9c659-hbbjk   1/1     Running   0          8m49s
+
+Load test started (locust + in-cluster curl job)
+
+During load:
+t=28s  memory: 112%/80%  pods: 1
+t=32s  memory: 112%/80%  pods: 2  ← HPA добавил реплику
+
+>>> SCALE UP <<<
+scaletestapp-8495d9c659-bh6b2   1/1   Running   0     6s
+scaletestapp-8495d9c659-hbbjk   1/1   Running   0     9m24s
+
+t=84s  memory: 78%/80%   pods: 2
+t=196s memory: 65%/80%   pods: 2
+
+Final state (2 replicas):
+NAME               REFERENCE                 TARGETS          MINPODS   MAXPODS   REPLICAS   AGE
+scaletestapp-hpa   Deployment/scaletestapp   memory: 62%/80%   1         10        2          54m
+NAME                            READY   STATUS    RESTARTS   AGE
+scaletestapp-8495d9c659-bh6b2   1/1     Running   0          5m56s
+scaletestapp-8495d9c659-hbbjk   1/1     Running   0          15m
+
+HPA events:
+SuccessfulRescale  New size: 2; reason: memory resource utilization (percentage of request) above target
+ScalingReplicaSet  Scaled up replica set scaletestapp-8495d9c659 from 1 to 2
+
+Вывод: при росте утилизации памяти выше 80% HPA автоматически увеличил количество реплик с 1 до 2.

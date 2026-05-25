@@ -1,0 +1,52 @@
+@startuml NovaMarket C2
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title NovaMarket — контейнерная диаграмма (C2)
+
+Person(buyer, "Покупатель", "Мобильное приложение")
+Person(seller, "Продавец", "Личный кабинет продавца")
+
+System_Boundary(novamarket, "NovaMarket") {
+    Container(gateway, "API Gateway", "NGINX", "Маршрутизация, rate limiting, прокси к внешним сервисам")
+    Container(catalog, "Catalog Service", "Java/Kotlin", "Каталог товаров, категории, фильтрация, карточки")
+    Container(cart, "Cart Service", "Java/Kotlin", "Корзина покупателя")
+    Container(order, "Order Service", "Java/Kotlin", "Создание и жизненный цикл заказа")
+    Container(inventory, "Inventory Service", "Java/Kotlin", "Остатки на складе, резервирование")
+    Container(payment, "Payment Service", "Java/Kotlin", "Оплата, интеграция с платёжным шлюзом")
+    Container(delivery, "Delivery Service", "Java/Kotlin", "Заявки на доставку, трек-номера")
+    Container(notification, "Notification Service", "Java/Kotlin", "Push/email уведомления покупателям и продавцам")
+    Container(review, "Review Service", "Java/Kotlin", "Отзывы о товарах")
+    Container(kafka, "Event Bus", "Apache Kafka", "Асинхронный обмен доменными событиями")
+}
+
+System_Ext(paymentGw, "Платёжный шлюз", "Внешний провайдер оплат")
+System_Ext(logistics, "Логистический провайдер", "Внешняя служба доставки")
+
+Rel(buyer, gateway, "HTTPS")
+Rel(seller, gateway, "HTTPS")
+Rel(gateway, catalog, "REST")
+Rel(gateway, cart, "REST")
+Rel(gateway, order, "REST")
+Rel(gateway, review, "REST")
+
+Rel(catalog, kafka, "ProductUpdated, ProductCreated")
+Rel(cart, kafka, "ProductAddedToCart, ProductRemovedFromCart")
+Rel(order, kafka, "OrderCreated, OrderPaid, OrderCancelled, OrderStatusChanged")
+Rel(inventory, kafka, "InventoryReserved, InventoryReservationFailed, InventoryReleased")
+Rel(payment, kafka, "PaymentSucceeded, PaymentFailed, RefundSucceeded")
+Rel(delivery, kafka, "DeliveryRequested, DeliveryShipped, DeliveryDelivered, DeliveryFailed")
+Rel(notification, kafka, "SellerNotified, BuyerNotified")
+Rel(review, kafka, "ReviewPublished")
+
+Rel(kafka, inventory, "OrderCreated")
+Rel(kafka, payment, "InventoryReserved")
+Rel(kafka, order, "PaymentSucceeded, PaymentFailed")
+Rel(kafka, delivery, "OrderPaid")
+Rel(kafka, notification, "OrderPaid, DeliveryShipped, OrderCancelled")
+Rel(kafka, inventory, "PaymentFailed, OrderCancelled")
+Rel(kafka, payment, "OrderCancelled")
+
+Rel(payment, paymentGw, "HTTPS")
+Rel(delivery, logistics, "HTTPS через NGINX proxy")
+
+@enduml

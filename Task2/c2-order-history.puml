@@ -1,0 +1,38 @@
+@startuml NovaMarket C2 Order History
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title NovaMarket — архитектура с историей заказов (C2)
+
+Person(buyer, "Покупатель", "Мобильное приложение")
+
+System_Boundary(novamarket, "NovaMarket") {
+    Container(gateway, "API Gateway", "NGINX", "Маршрутизация запросов")
+    Container(orderHistoryApi, "Order History API", "Java/Kotlin", "BFF: агрегация данных для экрана истории заказов")
+    Container(order, "Order Service", "Java/Kotlin", "Запись заказов (command side)")
+    Container(catalog, "Catalog Service", "Java/Kotlin", "Каталог товаров")
+    Container(payment, "Payment Service", "Java/Kotlin", "Данные об оплате")
+    Container(delivery, "Delivery Service", "Java/Kotlin", "Данные о доставке")
+    Container(orderHistoryRead, "Order History Read Model", "PostgreSQL", "Денормализованное представление для быстрого чтения")
+    Container(projector, "Order History Projector", "Java/Kotlin", "Обновляет read model по событиям")
+    Container(kafka, "Event Bus", "Apache Kafka", "Доменные события")
+}
+
+Rel(buyer, gateway, "GET /orders/history")
+Rel(gateway, orderHistoryApi, "REST")
+Rel(orderHistoryApi, orderHistoryRead, "Чтение агрегированных данных", "SQL")
+Rel(orderHistoryApi, catalog, "Названия и фото товаров", "REST (кеш)")
+
+Rel(order, kafka, "OrderCreated, OrderPaid, OrderCancelled, OrderStatusChanged")
+Rel(payment, kafka, "PaymentSucceeded, RefundSucceeded")
+Rel(delivery, kafka, "DeliveryRequested, DeliveryDelivered")
+
+Rel(kafka, projector, "Подписка на события заказов")
+Rel(projector, orderHistoryRead, "INSERT/UPDATE", "SQL")
+
+note right of orderHistoryRead
+  CQRS: отдельная модель чтения
+  оптимизирована под список заказов
+  и детальную карточку (< 300 ms)
+end note
+
+@enduml
